@@ -91,17 +91,6 @@ void ADC_GPIO_Init(void)
 }
 
 
-void VFO_GPIO_Init(void)
-{
-    GPIO_InitType GPIO_InitStructure;
-    RCC_AHB_Peripheral_Clock_Enable(RCC_AHB_PERIPH_GPIOB);
-    GPIO_Structure_Initialize(&GPIO_InitStructure);
-    GPIO_InitStructure.Pin       = GPIO_PIN_12;   /* PB12 — VFO检测，上拉 */
-    GPIO_InitStructure.GPIO_Mode = GPIO_MODE_INPUT;
-    GPIO_InitStructure.GPIO_Pull = GPIO_PULL_UP;
-    GPIO_Peripheral_Initialize(GPIOB, &GPIO_InitStructure);
-}
-
 void USART3_GPIO_Init(void)
 {
 

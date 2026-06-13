@@ -22,8 +22,11 @@ typedef enum
 extern volatile uint8_t  SimpleFault_Code;
 extern volatile uint8_t  HardwareVFO_PinState;
 extern volatile uint32_t HardwareVFO_BreakIrqCount;
+extern volatile uint8_t  FaultBeep_Count;
+extern volatile uint8_t  FaultBeep_Index;
+extern volatile uint8_t  FaultBeep_State;
 
-void Fault_Process(void);
+void Fault_Process(uint32_t tick_500us);
 void Fault_CheckHardwareVFO(void);
 void Fault_CheckRunCurrent(void);
 void Fault_CheckOverVoltage(void);
@@ -32,5 +35,6 @@ void Fault_CheckOverTemperature(void);
 void Fault_LatchHardwareVFO_FromISR(void);
 void Fault_Shutdown(void);
 void Fault_ClearByStopCommand(void);
+void Fault_BeepTask(uint32_t tick_500us);
 
 #endif

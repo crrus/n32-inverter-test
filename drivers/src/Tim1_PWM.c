@@ -87,8 +87,14 @@ void Init_Gpio_TIM1_PWM(void)
     GPIO_InitStructure.GPIO_Alternate = TIM1_REMAP0_CH3N_AF;
     GPIO_Peripheral_Initialize(TIM1_REMAP0_CH3N_PORT, &GPIO_InitStructure);
 
-    /* PB12 — 不复用 TIM1_BKIN，仅在上拉输入，由 Fault_Deal 作软件 VFO 检测 */
+    /* PB12 — TIM1_BKIN 刹车输入，上拉 */
+    GPIO_InitStructure.Pin            = TIM1_BREAK_PIN;
+    GPIO_InitStructure.GPIO_Mode      = GPIO_MODE_INPUT;
+    GPIO_InitStructure.GPIO_Pull      = GPIO_PULL_UP;
+    GPIO_InitStructure.GPIO_Alternate = TIM1_BREAK_AF;
+    GPIO_Peripheral_Initialize(TIM1_BREAK_PORT, &GPIO_InitStructure);
 }
+
 
 
 

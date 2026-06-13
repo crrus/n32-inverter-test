@@ -15,23 +15,34 @@ extern volatile uint8_t g_spwm_run;  /* SPWM 运行状态，来自 main.c */
 /* ── 阈值配置 ── */
 #define FAULT_OVERCURRENT_mA     15000L    /* 过流：4A */
 #define FAULT_OVERVOLTAGE_mV     170000L   /* 过压：55V */
-#define FAULT_UNDERVOLTAGE_mV    150000L   /* 欠压：20V */
+#define FAULT_UNDERVOLTAGE_mV    50000L   /* 欠压：20V */
 #define FAULT_OVERTEMP_C         85.0f    /* 过温：85°C */
 
-/* ── 确认次数 ── */
-#define FAULT_CURRENT_CONFIRM_CNT    40u   /* 主循环每次调用计1 */
-#define FAULT_VOLTAGE_CONFIRM_CNT    40u
-#define FAULT_TEMP_CONFIRM_CNT       40u
+/* ── 确认次数（500µs 为单位） ── */
+#define FAULT_CURRENT_CONFIRM_CNT    40u   /* 20ms */
+#define FAULT_VOLTAGE_CONFIRM_CNT   720u   /* 360ms */
+#define FAULT_TEMP_CONFIRM_CNT      720u   /* 360ms */
+
+/* 上电抑制窗口：2s，等 IPM VFO 稳定 */
+#define FAULT_STARTUP_INHIBIT_TICKS  4000u
+
+/* ── 蜂鸣器节拍 ── */
+#define BEEP_ON_TICKS       200u          /* 100ms */
+#define BEEP_OFF_TICKS      300u          /* 150ms */
+#define BEEP_CYCLE_TICKS    2000u         /* 1s */
 
 /* ── 全局变量 ── */
 volatile uint8_t  SimpleFault_Code = SIMPLE_FAULT_NONE;
 volatile uint8_t  HardwareVFO_PinState = 1u;
 volatile uint32_t HardwareVFO_BreakIrqCount = 0u;
+volatile uint8_t  FaultBeep_Count = 0u;
+volatile uint8_t  FaultBeep_Index = 0u;
+volatile uint8_t  FaultBeep_State = 0u;
 
 /* ── 辅助 ── */
 static inline uint8_t Read_VFO_Pin(void)
 {
-    return GPIO_Input_Pin_Data_Get(GPIOB, GPIO_PIN_12);
+    return (uint8_t)GPIO_Input_Pin_Data_Get(GPIOB, GPIO_PIN_12);
 }
 
 static inline void LIFT_OFF(void)
@@ -41,29 +52,38 @@ static inline void LIFT_OFF(void)
 }
 
 /* ── 故障总入口 ── */
-void Fault_Process(void)
+void Fault_Process(uint32_t tick_500us)
 {
+    static uint32_t last_tick = 0xFFFFFFFFu;
+
+    if (last_tick == tick_500us) return;
+    last_tick = tick_500us;
+
+    if (tick_500us < FAULT_STARTUP_INHIBIT_TICKS) return;
+
     if (SimpleFault_Code != SIMPLE_FAULT_NONE)
     {
         Fault_Shutdown();
+        Fault_BeepTask(tick_500us);
         return;
     }
 
 #if VFO_ENABLE
     Fault_CheckHardwareVFO();
-    if (SimpleFault_Code != SIMPLE_FAULT_NONE) return;
+    if (SimpleFault_Code != SIMPLE_FAULT_NONE) { Fault_BeepTask(tick_500us); return; }
 #endif
 
     Fault_CheckRunCurrent();
-    if (SimpleFault_Code != SIMPLE_FAULT_NONE) return;
+    if (SimpleFault_Code != SIMPLE_FAULT_NONE) { Fault_BeepTask(tick_500us); return; }
 
     Fault_CheckOverVoltage();
-    if (SimpleFault_Code != SIMPLE_FAULT_NONE) return;
+    if (SimpleFault_Code != SIMPLE_FAULT_NONE) { Fault_BeepTask(tick_500us); return; }
 
     Fault_CheckUnderVoltage();
-    if (SimpleFault_Code != SIMPLE_FAULT_NONE) return;
+    if (SimpleFault_Code != SIMPLE_FAULT_NONE) { Fault_BeepTask(tick_500us); return; }
 
     Fault_CheckOverTemperature();
+    Fault_BeepTask(tick_500us);
 }
 
 /* ── 硬件 VFO（PB12 低有效） ── */
@@ -189,4 +209,62 @@ void Fault_ClearByStopCommand(void)
     TIM_Interrupt_Status_Clear(TIM1, TIM_INT_BREAK | TIM_INT_UPDATE);
     HardwareVFO_PinState = Read_VFO_Pin();
     SimpleFault_Code = SIMPLE_FAULT_NONE;
+    FaultBeep_Count = 0u; FaultBeep_Index = 0u; FaultBeep_State = 0u;
+    BUZZER_OFF();
+}
+
+/* ── 蜂鸣器故障码提示 ── */
+static uint8_t Fault_GetBeepCount(uint8_t code)
+{
+    switch (code)
+    {
+        case SIMPLE_FAULT_HARDWARE_VFO:  return 1u;
+        case SIMPLE_FAULT_OVER_VOLTAGE:  return 2u;
+        case SIMPLE_FAULT_OVER_CURRENT:  return 3u;
+        case SIMPLE_FAULT_UNDER_VOLTAGE: return 4u;
+        case SIMPLE_FAULT_OVER_TEMP:     return 5u;
+        default:                         return 0u;
+    }
+}
+
+void Fault_BeepTask(uint32_t tick_500us)
+{
+    static uint8_t  last_code = 0xFFu;
+    static uint32_t next_tick = 0u;
+    uint8_t beep_count;
+
+    if (SimpleFault_Code == SIMPLE_FAULT_NONE)
+    {
+        BUZZER_OFF();
+        FaultBeep_Count = 0u; FaultBeep_Index = 0u; FaultBeep_State = 0u;
+        last_code = SIMPLE_FAULT_NONE;
+        next_tick = tick_500us;
+        return;
+    }
+
+    beep_count = Fault_GetBeepCount(SimpleFault_Code);
+    if (beep_count == 0u) { BUZZER_OFF(); return; }
+
+    if (last_code != SimpleFault_Code)
+    {
+        last_code = SimpleFault_Code;
+        FaultBeep_Count = beep_count;
+        FaultBeep_Index = 0u; FaultBeep_State = 0u;
+        next_tick = tick_500us;
+        BUZZER_OFF();
+    }
+
+    if ((int32_t)(tick_500us - next_tick) < 0) return;
+
+    switch (FaultBeep_State)
+    {
+        case 0u:  BUZZER_ON();  FaultBeep_State = 1u; next_tick = tick_500us + BEEP_ON_TICKS;   break;
+        case 1u:  BUZZER_OFF(); FaultBeep_Index++;
+                  if (FaultBeep_Index >= FaultBeep_Count)
+                  { FaultBeep_Index = 0u; FaultBeep_State = 3u; next_tick = tick_500us + BEEP_CYCLE_TICKS; }
+                  else { FaultBeep_State = 2u; next_tick = tick_500us + BEEP_OFF_TICKS; }
+                  break;
+        case 2u:  BUZZER_ON();  FaultBeep_State = 1u; next_tick = tick_500us + BEEP_ON_TICKS;   break;
+        default:  FaultBeep_Index = 0u; BUZZER_ON(); FaultBeep_State = 1u; next_tick = tick_500us + BEEP_ON_TICKS; break;
+    }
 }

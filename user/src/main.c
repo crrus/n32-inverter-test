@@ -1,5 +1,7 @@
 #include "main.h"
 
+volatile uint32_t g_systick_500us = 0u;
+
 /* ═══════════════════════════════════════════════════════════════
  * 简易 SPWM 测试模式 — 固定频率 + 固定幅度，三相互补正弦输出
  * 256 点全周期正弦表 (0-255，中心 128)
@@ -98,11 +100,10 @@ static void Uart_Command_Process(uint8_t *buf)
 
 int main(void)
 {
+    RCC_ClocksType clk;
+
     GPIO_LED_Init();
     Init_HOST_JDQ();
-
-    /* PB12 VFO 检测，普通 GPIO 输入上拉 */
-    VFO_GPIO_Init();
 
     /* ADC + DMA — 故障检测采样 */
     ADC_GPIO_Init();
@@ -118,11 +119,17 @@ int main(void)
     USART3_GPIO_Init();
     USART3_Init();
 
+    /* SysTick 500µs 中断 */
+    RCC_Clocks_Frequencies_Value_Get(&clk);
+    SysTick->LOAD = (clk.SysclkFreq / 2000u) - 1u;
+    SysTick->VAL  = 0u;
+    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
+
     while (1)
     {
         /* 采样 + 故障检测 */
         ADC_CurrentSample_Update();
-        Fault_Process();
+        Fault_Process(g_systick_500us);
         if (SimpleFault_Code != SIMPLE_FAULT_NONE && g_spwm_run != 0u)
         {
             /* 故障发生 → 立即停 SPWM */
@@ -131,6 +138,18 @@ int main(void)
             FAN_OFF();
             g_spwm_run = 0u;
             g_spwm_phase = 0u;
+        }
+
+        /* 风扇每 5s 开关一次 */
+        {
+            static uint8_t  fan_on    = 0u;
+            static uint32_t fan_tick  = 10000u;  /* 首次 5s 后开 */
+            if ((int32_t)(g_systick_500us - fan_tick) >= 0)
+            {
+                if (fan_on) { FAN_OFF(); fan_on = 0u; }
+                else        { FAN_ON();  fan_on = 1u; }
+                fan_tick = g_systick_500us + 10000u;
+            }
         }
 
         /* USART2 命令 */
@@ -151,6 +170,11 @@ int main(void)
             USART_Interrput_Enable(UART3, USART_INT_RXDNE);
         }
     }
+}
+
+void SysTick_Handler(void)
+{
+    g_systick_500us++;
 }
 
 void TIM1_UP_IRQHandler(void)
