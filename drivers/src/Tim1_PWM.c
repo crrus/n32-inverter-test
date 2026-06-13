@@ -92,7 +92,6 @@ void Init_Gpio_TIM1_PWM(void)
 
 
 
-
 void Tim1_PWM_Init(void)
 {
     TimerPeriod = PWM_PERIOD;  /* 3199，中心对齐20kHz */
