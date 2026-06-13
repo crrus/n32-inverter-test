@@ -120,12 +120,6 @@ int main(void)
     USART3_GPIO_Init();
     USART3_Init();
 
-    /* SysTick 500µs 中断 */
-    RCC_Clocks_Frequencies_Value_Get(&clk);
-    SysTick->LOAD = (clk.SysclkFreq / 2000u) - 1u;
-    SysTick->VAL  = 0u;
-    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
-
     while (1)
     {
         /* 采样 + 故障检测 */
