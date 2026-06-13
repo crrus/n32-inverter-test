@@ -98,8 +98,6 @@ static void Uart_Command_Process(uint8_t *buf)
 
 int main(void)
 {
-    RCC_ClocksType clk;
-
     GPIO_LED_Init();
     Init_HOST_JDQ();
 
