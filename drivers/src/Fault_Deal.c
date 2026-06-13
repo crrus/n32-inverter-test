@@ -15,7 +15,7 @@ extern volatile uint8_t g_spwm_run;  /* SPWM 运行状态，来自 main.c */
 /* ── 阈值配置 ── */
 #define FAULT_OVERCURRENT_mA     15000L    /* 过流：4A */
 #define FAULT_OVERVOLTAGE_mV     170000L   /* 过压：55V */
-#define FAULT_UNDERVOLTAGE_mV    50000L   /* 欠压：20V */
+#define FAULT_UNDERVOLTAGE_mV    150000L   /* 欠压：20V */
 #define FAULT_OVERTEMP_C         85.0f    /* 过温：85°C */
 
 /* ── 确认次数（500µs 为单位） ── */

@@ -7,7 +7,7 @@
 
 #include "main.h"
 
-#define VFO_ENABLE  0   /* 1=开VFO刹车  0=关 */
+#define VFO_ENABLE  1   /* 1=开VFO刹车  0=关 */
 
 typedef enum
 {
