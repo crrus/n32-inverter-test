@@ -30,5 +30,6 @@
 void GPIO_LED_Init(void);
 void Init_HOST_JDQ(void);
 void ADC_GPIO_Init(void);
+void VFO_GPIO_Init(void);
 void USART3_GPIO_Init(void);
 #endif
