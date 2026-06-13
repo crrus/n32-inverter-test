@@ -32,6 +32,5 @@ void Fault_CheckOverTemperature(void);
 void Fault_LatchHardwareVFO_FromISR(void);
 void Fault_Shutdown(void);
 void Fault_ClearByStopCommand(void);
-void Fault_BeepTask(uint32_t tick_500us);
 
 #endif
