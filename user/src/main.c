@@ -136,7 +136,6 @@ int main(void)
         ADC_CurrentSample_Update();
         Fault_Process(g_systick_500us);
         LiftTest_Task500us(g_systick_500us);
-        Fault_Process(g_systick_500us);
         if (SimpleFault_Code != SIMPLE_FAULT_NONE && g_spwm_run != 0u)
         {
             /* 故障发生 → 立即停 SPWM */
