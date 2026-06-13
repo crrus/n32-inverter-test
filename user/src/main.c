@@ -128,42 +128,14 @@ int main(void)
     SysTick->VAL  = 0u;
     SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
 
-    /* ── 升降电机测试状态机：升2s → 降2s → 停2s，循环 ── */
-    #define LIFT_PHASE_TICKS  4000u   /* 2s = 4000 × 500µs */
-    enum { LIFT_UP = 0, LIFT_DOWN, LIFT_STOP };
-    {
-        static uint8_t  lift_state = LIFT_UP;
-        static uint32_t lift_tick  = 0u;
-        uint32_t now = g_systick_500us;
-
-        if ((int32_t)(now - lift_tick) >= 0)
-        {
-            switch (lift_state)
-            {
-                case LIFT_UP:
-                    UP_RELAY_ON();
-                    DOWN_RELAY_OFF();
-                    lift_state = LIFT_DOWN;
-                    break;
-                case LIFT_DOWN:
-                    UP_RELAY_OFF();
-                    DOWN_RELAY_ON();
-                    lift_state = LIFT_STOP;
-                    break;
-                default:
-                    UP_RELAY_OFF();
-                    DOWN_RELAY_OFF();
-                    lift_state = LIFT_UP;
-                    break;
-            }
-            lift_tick = now + LIFT_PHASE_TICKS;
-        }
-    }
+    LiftTest_Init();
 
     while (1)
     {
         /* 采样 + 故障检测 */
         ADC_CurrentSample_Update();
+        Fault_Process(g_systick_500us);
+        LiftTest_Task500us(g_systick_500us);
         Fault_Process(g_systick_500us);
         if (SimpleFault_Code != SIMPLE_FAULT_NONE && g_spwm_run != 0u)
         {
