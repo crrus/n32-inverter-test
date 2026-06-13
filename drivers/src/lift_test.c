@@ -6,6 +6,8 @@
 #include "main.h"
 #include "lift_test.h"
 
+extern volatile uint32_t g_systick_500us;
+
 #define PHASE_TICKS  4000u   /* 2s @ 500µs */
 
 static LiftPhase_t    s_phase       = LIFT_PHASE_UP;
