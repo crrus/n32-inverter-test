@@ -27,9 +27,6 @@ extern volatile uint8_t g_spwm_run;  /* SPWM 运行状态，来自 main.c */
 volatile uint8_t  SimpleFault_Code = SIMPLE_FAULT_NONE;
 volatile uint8_t  HardwareVFO_PinState = 1u;
 volatile uint32_t HardwareVFO_BreakIrqCount = 0u;
-volatile uint8_t  FaultBeep_Count = 0u;
-volatile uint8_t  FaultBeep_Index = 0u;
-volatile uint8_t  FaultBeep_State = 0u;
 
 /* ── 辅助 ── */
 static inline uint8_t Read_VFO_Pin(void)
