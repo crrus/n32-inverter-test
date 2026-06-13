@@ -89,13 +89,18 @@ void Fault_Process(uint32_t tick_500us)
 /* ── 硬件 VFO（PB12 低有效） ── */
 void Fault_CheckHardwareVFO(void)
 {
+    static uint32_t cnt = 0u;
     HardwareVFO_PinState = Read_VFO_Pin();
     if (HardwareVFO_PinState == 0u)
     {
-        if (SimpleFault_Code == SIMPLE_FAULT_NONE)
-            SimpleFault_Code = SIMPLE_FAULT_HARDWARE_VFO;
-        Fault_Shutdown();
+        if (++cnt >= FAULT_CURRENT_CONFIRM_CNT)
+        {
+            if (SimpleFault_Code == SIMPLE_FAULT_NONE)
+                SimpleFault_Code = SIMPLE_FAULT_HARDWARE_VFO;
+            Fault_Shutdown();
+        }
     }
+    else { cnt = 0u;}
 }
 
 /* ── 过流 ── */

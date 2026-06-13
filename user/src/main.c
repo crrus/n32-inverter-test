@@ -15,7 +15,7 @@ static          uint8_t  g_spwm_freq   = 50u;         /* 输出频率 Hz */
 
 /* 相位步进 Q16: step = 256 * freq * 65536 / PWM_FREQ */
 #define SPWM_STEP_Q16(f)  ((uint32_t)((16777216ul * (uint32_t)(f)) / (uint32_t)PWM_FREQ))
-
+static uint32_t last_toggle_tick = 0;
 volatile uint8_t         g_spwm_run    = 0u;
 static volatile uint32_t g_spwm_phase  = 0u;
 
@@ -130,6 +130,12 @@ int main(void)
         /* 采样 + 故障检测 */
         ADC_CurrentSample_Update();
         Fault_Process(g_systick_500us);
+
+        if (g_systick_500us - last_toggle_tick >= 2000)
+        {
+            last_toggle_tick = g_systick_500us;
+            GPIO_Pin_Toggle(GPIOC, GPIO_PIN_15);
+        }
         if (SimpleFault_Code != SIMPLE_FAULT_NONE && g_spwm_run != 0u)
         {
             /* 故障发生 → 立即停 SPWM */
@@ -138,18 +144,6 @@ int main(void)
             FAN_OFF();
             g_spwm_run = 0u;
             g_spwm_phase = 0u;
-        }
-
-        /* 风扇每 5s 开关一次 */
-        {
-            static uint8_t  fan_on    = 0u;
-            static uint32_t fan_tick  = 10000u;  /* 首次 5s 后开 */
-            if ((int32_t)(g_systick_500us - fan_tick) >= 0)
-            {
-                if (fan_on) { FAN_OFF(); fan_on = 0u; }
-                else        { FAN_ON();  fan_on = 1u; }
-                fan_tick = g_systick_500us + 10000u;
-            }
         }
 
         /* USART2 命令 */
