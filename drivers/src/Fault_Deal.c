@@ -42,7 +42,7 @@ volatile uint8_t  FaultBeep_State = 0u;
 /* ── 辅助 ── */
 static inline uint8_t Read_VFO_Pin(void)
 {
-    return (GPIO_Input_Pin_Data_Get(GPIOB, GPIO_PIN_12) == (uint32_t)GPIO_PIN_12) ? 1u : 0u;
+    return GPIO_Input_Pin_Data_Get(GPIOB, GPIO_PIN_12);
 }
 
 static inline void LIFT_OFF(void)
