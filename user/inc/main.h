@@ -18,7 +18,6 @@ extern "C" {
 #include "Usart2.h"
 #include "Usart3.h"
 #include "vf_motor_start.h"
-#include "lift_test.h"
 #include "Fault_Deal.h"
 
 
