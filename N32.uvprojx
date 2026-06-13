@@ -553,11 +553,6 @@
               <FilePath>.\drivers\src\Fault_Deal.c</FilePath>
             </File>
             <File>
-              <FileName>lift_test.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\drivers\src\lift_test.c</FilePath>
-            </File>
-            <File>
               <FileName>vf_motor_start.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\drivers\src\vf_motor_start.c</FilePath>
