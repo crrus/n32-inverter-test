@@ -44,38 +44,29 @@ static inline void LIFT_OFF(void)
 }
 
 /* ── 故障总入口 ── */
-void Fault_Process(uint32_t tick_500us)
+void Fault_Process(void)
 {
-    static uint32_t last_tick = 0xFFFFFFFFu;
-
-    if (last_tick == tick_500us) return;
-    last_tick = tick_500us;
-
-    if (tick_500us < FAULT_STARTUP_INHIBIT_TICKS) return;
-
     if (SimpleFault_Code != SIMPLE_FAULT_NONE)
     {
         Fault_Shutdown();
-        Fault_BeepTask(tick_500us);
         return;
     }
 
 #if VFO_ENABLE
     Fault_CheckHardwareVFO();
-    if (SimpleFault_Code != SIMPLE_FAULT_NONE) { Fault_BeepTask(tick_500us); return; }
+    if (SimpleFault_Code != SIMPLE_FAULT_NONE) return;
 #endif
 
     Fault_CheckRunCurrent();
-    if (SimpleFault_Code != SIMPLE_FAULT_NONE) { Fault_BeepTask(tick_500us); return; }
+    if (SimpleFault_Code != SIMPLE_FAULT_NONE) return;
 
     Fault_CheckOverVoltage();
-    if (SimpleFault_Code != SIMPLE_FAULT_NONE) { Fault_BeepTask(tick_500us); return; }
+    if (SimpleFault_Code != SIMPLE_FAULT_NONE) return;
 
     Fault_CheckUnderVoltage();
-    if (SimpleFault_Code != SIMPLE_FAULT_NONE) { Fault_BeepTask(tick_500us); return; }
+    if (SimpleFault_Code != SIMPLE_FAULT_NONE) return;
 
     Fault_CheckOverTemperature();
-    Fault_BeepTask(tick_500us);
 }
 
 /* ── 硬件 VFO（PB12 低有效） ── */
