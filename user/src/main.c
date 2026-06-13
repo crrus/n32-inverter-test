@@ -128,11 +128,6 @@ int main(void)
     SysTick->VAL  = 0u;
     SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
 
-    /* 开机 5s 等待，蜂鸣一声 */
-    BUZZER_ON();
-    while (g_systick_500us < 10000u) { __NOP(); }
-    BUZZER_OFF();
-
     while (1)
     {
         /* 采样 + 故障检测 */
