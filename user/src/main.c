@@ -125,17 +125,20 @@ int main(void)
     SysTick->VAL  = 0u;
     SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
 
+
     while (1)
     {
-        /* 采样 + 故障检测 */
-        ADC_CurrentSample_Update();
-        Fault_Process(g_systick_500us);
-
         if (g_systick_500us - last_toggle_tick >= 2000)
         {
             last_toggle_tick = g_systick_500us;
             GPIO_Pin_Toggle(GPIOC, GPIO_PIN_15);
         }
+        
+        /* 采样 + 故障检测 */
+        ADC_CurrentSample_Update();
+        Fault_Process(g_systick_500us);
+
+
         if (SimpleFault_Code != SIMPLE_FAULT_NONE && g_spwm_run != 0u)
         {
             /* 故障发生 → 立即停 SPWM */
