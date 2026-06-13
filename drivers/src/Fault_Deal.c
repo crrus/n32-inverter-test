@@ -18,18 +18,10 @@ extern volatile uint8_t g_spwm_run;  /* SPWM 运行状态，来自 main.c */
 #define FAULT_UNDERVOLTAGE_mV    150000L   /* 欠压：20V */
 #define FAULT_OVERTEMP_C         85.0f    /* 过温：85°C */
 
-/* ── 确认次数（500µs 为单位） ── */
-#define FAULT_CURRENT_CONFIRM_CNT    40u   /* 20ms */
-#define FAULT_VOLTAGE_CONFIRM_CNT   720u   /* 360ms */
-#define FAULT_TEMP_CONFIRM_CNT      720u   /* 360ms */
-
-/* 上电抑制窗口：2s，等 IPM VFO 稳定 */
-#define FAULT_STARTUP_INHIBIT_TICKS  4000u
-
-/* ── 蜂鸣器节拍 ── */
-#define BEEP_ON_TICKS       200u          /* 100ms */
-#define BEEP_OFF_TICKS      300u          /* 150ms */
-#define BEEP_CYCLE_TICKS    2000u         /* 1s */
+/* ── 确认次数 ── */
+#define FAULT_CURRENT_CONFIRM_CNT    40u   /* 主循环每次调用计1 */
+#define FAULT_VOLTAGE_CONFIRM_CNT    40u
+#define FAULT_TEMP_CONFIRM_CNT       40u
 
 /* ── 全局变量 ── */
 volatile uint8_t  SimpleFault_Code = SIMPLE_FAULT_NONE;
