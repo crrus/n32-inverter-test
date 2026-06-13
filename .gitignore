@@ -1,0 +1,12 @@
+# Build outputs
+Objects/
+Listings/
+*.uvguix.*
+*.uvoptx
+*.scvd
+
+# IDE
+.vscode/
+
+# Claude
+.claude/
