@@ -105,6 +105,9 @@ int main(void)
     GPIO_LED_Init();
     Init_HOST_JDQ();
 
+    /* PB12 VFO 检测，普通 GPIO 输入上拉 */
+    VFO_GPIO_Init();
+
     /* ADC + DMA — 故障检测采样 */
     ADC_GPIO_Init();
     ADC_init();
