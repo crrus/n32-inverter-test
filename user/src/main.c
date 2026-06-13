@@ -153,11 +153,6 @@ int main(void)
     }
 }
 
-void SysTick_Handler(void)
-{
-    g_systick_500us++;
-}
-
 void TIM1_UP_IRQHandler(void)
 {
     if (TIM_Interrupt_Status_Get(TIM1, TIM_INT_UPDATE) != RESET)
