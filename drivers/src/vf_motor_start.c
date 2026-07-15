@@ -44,6 +44,7 @@ static const uint8_t g_sin_table_half[512] = {
 
 /* 运行状态 */
 static volatile uint8_t  g_vf_run         = 0u;
+static volatile uint8_t  g_vf_stopping    = 0u;   /* 1=正在斜坡缓降停机 */
 static volatile uint16_t g_target_freq_q8 = 0u;
 static volatile uint16_t g_cur_freq_q8    = 0u;
 static volatile uint32_t g_phase_acc      = 0u;
@@ -200,7 +201,7 @@ static void write_pwm(uint32_t phase)
 
 void VF_MotorStart_ForceStopState(void)
 {
-    g_vf_run = 0u; g_target_freq_q8 = 0u; g_cur_freq_q8 = 0u;
+    g_vf_run = 0u; g_vf_stopping = 0u; g_target_freq_q8 = 0u; g_cur_freq_q8 = 0u;
     g_phase_acc = 0u; g_phase_inc = 0u; g_ramp_cnt = 0u;
     g_amp_scale_q8 = 0u; g_amp_ramp_cnt = 0u;
     g_bus_ref_mv = 0; g_bus_avg_mv = 0;
@@ -212,6 +213,8 @@ uint8_t VF_MotorStart_StartFreqQ8(uint16_t target_freq_q8)
 
     if (target_freq_q8 < (uint16_t)VF_CMD_MIN_FREQ_Q8) target_freq_q8 = VF_CMD_MIN_FREQ_Q8;
     if (target_freq_q8 > (uint16_t)VF_CMD_MAX_FREQ_Q8) target_freq_q8 = VF_CMD_MAX_FREQ_Q8;
+
+    g_vf_stopping = 0u;   /* 收到启动命令则取消正在进行的缓降停机 */
 
     if (g_vf_run == 0u)
     {
@@ -254,6 +257,19 @@ void VF_MotorStart_Stop(void)
     VF_MotorStart_ForceStopState();
 }
 
+/* 正常停机：不直接断 PWM，而是把目标频率设为 0，靠 ISR 里的降频斜坡
+ * 缓慢把当前频率拉到 0Hz，到底后再真正切断，避免直接断电导致电机抖动。 */
+void VF_MotorStart_RequestStop(void)
+{
+    if (g_vf_run == 0u)
+    {
+        VF_MotorStart_Stop();   /* 本就没在转，直接确保硬件关闭/状态复位 */
+        return;
+    }
+    g_target_freq_q8 = (uint16_t)VF_STOP_TARGET_FREQ_Q8;
+    g_vf_stopping    = 1u;
+}
+
 void VF_MotorStart_OnPwmUpdateISR(void)
 {
     if (g_vf_run == 0u) return;
@@ -281,6 +297,14 @@ void VF_MotorStart_OnPwmUpdateISR(void)
             update_phase_inc();
         }
     }
+
+    /* 缓降停机：频率已降到目标(0Hz)，此时再真正切断 PWM，电机平滑停下 */
+    if ((g_vf_stopping != 0u) && (g_cur_freq_q8 <= (uint16_t)VF_STOP_TARGET_FREQ_Q8))
+    {
+        VF_MotorStart_Stop();   /* 关 PWM/定时器/风扇 + 复位 V/F 状态 */
+        return;
+    }
+
     g_phase_acc += g_phase_inc;
     write_pwm(g_phase_acc);
 }

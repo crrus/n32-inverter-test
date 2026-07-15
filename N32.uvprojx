@@ -15,15 +15,15 @@
       <TargetOption>
         <TargetCommonOption>
           <Device>N32G430C8L7</Device>
-          <Vendor>Nationstech</Vendor>
-          <PackID>Nationstech.N32G430_DFP.1.3.0</PackID>
-          <PackURL>http://www.keil.com/pack/</PackURL>
+          <Vendor>NSING</Vendor>
+          <PackID>NSING.N32G430_DFP.1.1.1</PackID>
+          <PackURL>https://www.nsing.com.sg/public/uploads/armpacks/</PackURL>
           <Cpu>IRAM(0x20000000,0x4000) IROM(0x08000000,0x10000) CPUTYPE("Cortex-M4") FPU2 CLOCK(12000000) ELITTLE</Cpu>
           <FlashUtilSpec></FlashUtilSpec>
           <StartupFile></StartupFile>
           <FlashDriverDll>UL2CM3(-S0 -C0 -P0 -FD20000000 -FC1000 -FN1 -FF0N32G430 -FS08000000 -FL010000 -FP0($$Device:N32G430C8L7$Flash\N32G430.FLM))</FlashDriverDll>
           <DeviceId>0</DeviceId>
-          <RegisterFile>$$Device:N32G430C8L7$firmware\CMSIS\device\n32g430.h</RegisterFile>
+          <RegisterFile>$$Device:N32G430C8L7$Device\Include\n32g430.h</RegisterFile>
           <MemoryEnv></MemoryEnv>
           <Cmp></Cmp>
           <Asm></Asm>

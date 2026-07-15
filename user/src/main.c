@@ -2,100 +2,173 @@
 
 volatile uint32_t g_systick_500us = 0u;
 
-/* ═══════════════════════════════════════════════════════════════
- * 简易 SPWM 测试模式 — 固定频率 + 固定幅度，三相互补正弦输出
- * 256 点全周期正弦表 (0-255，中心 128)
- * 相位用 ISR 计数直接分频
- * ═══════════════════════════════════════════════════════════════ */
-#define SPWM_SIN_RES  256u
+/* SPWM 运行标志：由串口命令置位，供故障逻辑读取
+ * （实际三相波形由 V/F 开环模块 vf_motor_start.c 生成） */
+volatile uint8_t g_spwm_run       = 0u;
+static   uint32_t last_toggle_tick = 0u;
 
-/* ── 可调参数 ── */
-static          uint16_t g_spwm_depth  = 600u;        /* 调制深度 ticks, 600→~25%调制 @160V */
-static          uint8_t  g_spwm_freq   = 50u;         /* 输出频率 Hz */
 
-/* 相位步进 Q16: step = 256 * freq * 65536 / PWM_FREQ */
-#define SPWM_STEP_Q16(f)  ((uint32_t)((16777216ul * (uint32_t)(f)) / (uint32_t)PWM_FREQ))
-static uint32_t last_toggle_tick = 0;
-volatile uint8_t         g_spwm_run    = 0u;
-static volatile uint32_t g_spwm_phase  = 0u;
-
-static const uint8_t spwm_sin[256] = {
-    128,131,134,137,140,144,147,150,153,156,159,162,165,168,171,174,
-    177,179,182,185,188,191,193,196,199,201,204,206,208,211,213,215,
-    218,220,222,224,226,228,230,232,234,235,237,239,240,242,243,244,
-    246,247,248,249,250,251,252,253,253,254,254,255,255,255,255,255,
-    255,255,255,255,255,255,254,254,253,253,252,251,250,249,248,247,
-    246,244,243,242,240,239,237,235,234,232,230,228,226,224,222,220,
-    218,215,213,211,208,206,204,201,199,196,193,191,188,185,182,179,
-    177,174,171,168,165,162,159,156,153,150,147,144,140,137,134,131,
-    128,125,122,119,116,112,109,106,103,100, 97, 94, 91, 88, 85, 82,
-     79, 77, 74, 71, 68, 65, 63, 60, 57, 55, 52, 50, 48, 45, 43, 41,
-     38, 36, 34, 32, 30, 28, 26, 24, 22, 21, 19, 17, 16, 14, 13, 12,
-     10,  9,  8,  7,  6,  5,  4,  3,  3,  2,  2,  1,  1,  1,  1,  1,
-      1,  1,  1,  1,  1,  1,  2,  2,  3,  3,  4,  5,  6,  7,  8,  9,
-     10, 12, 13, 14, 16, 17, 19, 21, 22, 24, 26, 28, 30, 32, 34, 36,
-     38, 41, 43, 45, 48, 50, 52, 55, 57, 60, 63, 65, 68, 71, 74, 77,
-     79, 82, 85, 88, 91, 94, 97,100,103,106,109,112,116,119,122,125
-};
-
-static void spwm_update(void)
+typedef enum
 {
-    int32_t  center = (int32_t)(PWM_PERIOD / 2u);
-    uint32_t phase  = g_spwm_phase;
-    uint32_t step   = SPWM_STEP_Q16(g_spwm_freq);
-    int32_t  u, v, w;
-    uint16_t ccr1, ccr2, ccr3;
+    UP1,
+    DOWN1,
+    NULL1,
+    NULL2,
+}motor_state;
+uint8_t state = NULL1;
+static void test_up_dowm(void)
+{
+    switch (state)
+    {
+    case NULL1:
+        UP_RELAY_OFF();
+        DOWN_RELAY_OFF();
+        state = UP1;
+        break;
+    case UP1:
+        UP_RELAY_ON();
 
-    /* 三相 120° 相位: U=0°, V=+120°, W=+240° */
-    u = (int32_t)spwm_sin[(uint8_t)( phase                         >> 16)] - 128;
-    v = (int32_t)spwm_sin[(uint8_t)((phase + 0x55555555ul)        >> 16)] - 128;
-    w = (int32_t)spwm_sin[(uint8_t)((phase + 0xAAAAAAABul)        >> 16)] - 128;
-
-    ccr1 = (uint16_t)(center + u * (int32_t)g_spwm_depth / 128);
-    ccr2 = (uint16_t)(center + v * (int32_t)g_spwm_depth / 128);
-    ccr3 = (uint16_t)(center + w * (int32_t)g_spwm_depth / 128);
-
-    if (ccr1 < 200u) ccr1 = 200u; if (ccr1 > (uint16_t)(PWM_PERIOD - 200u)) ccr1 = (uint16_t)(PWM_PERIOD - 200u);
-    if (ccr2 < 200u) ccr2 = 200u; if (ccr2 > (uint16_t)(PWM_PERIOD - 200u)) ccr2 = (uint16_t)(PWM_PERIOD - 200u);
-    if (ccr3 < 200u) ccr3 = 200u; if (ccr3 > (uint16_t)(PWM_PERIOD - 200u)) ccr3 = (uint16_t)(PWM_PERIOD - 200u);
-
-    TIM_Compare1_Set(TIM1, ccr1);
-    TIM_Compare2_Set(TIM1, ccr2);
-    TIM_Compare3_Set(TIM1, ccr3);
-
-    g_spwm_phase = phase + step;
+        DOWN_RELAY_OFF();
+        state = NULL2;
+        break;
+    case NULL2:
+        UP_RELAY_OFF();
+        DOWN_RELAY_OFF();
+        state = DOWN1;
+        break;
+    case DOWN1:
+        UP_RELAY_OFF();
+        DOWN_RELAY_ON();
+        state = NULL1;
+        break;
+    default:
+        break;
+    }
 }
-
 
 /* ── 串口命令处理：byte[8]==0x3C 停止，否则启动 ── */
 static void Uart_Command_Process(uint8_t *buf)
 {
     if (buf[8] == 0x3Cu)           /* 停止 + 清除故障 */
     {
-        if (g_spwm_run != 0u)
-        {
-            TIM_PWM_Output_Disable(TIM1);
-            TIM_Off(TIM1);
-            FAN_OFF();
-            g_spwm_run = 0u;
-            g_spwm_phase = 0u;
-        }
-        Fault_ClearByStopCommand();
+        g_spwm_run = 0u;
+        VF_MotorStart_Stop();          /* 先硬停 TIM1/PWM，再清状态，避免 CCR 冻结直流注入 */
+        Fault_ClearByStopCommand();    /* 清故障（即使空载锁死也能清）*/
     }
     else if (SimpleFault_Code == SIMPLE_FAULT_NONE)  /* 无故障才允许启动 */
     {
         if (g_spwm_run == 0u)
         {
-            g_spwm_phase = 0u;
-            MAIN_RELAY_ON();
-            FAN_ON();
-            TIM_Flag_Clear(TIM1, TIM_FLAG_BREAK | TIM_FLAG_UPDATE);
-            TIM_Interrupt_Status_Clear(TIM1, TIM_INT_BREAK | TIM_INT_UPDATE);
-            TIM_On(TIM1);
-            TIM_PWM_Output_Enable(TIM1);
             g_spwm_run = 1u;
+            /* V/F 开环启动：从 VF_START_FREQ_Q8(5Hz) 起按斜坡升到目标频率(15Hz)，
+             * 带幅值软启动 + 低频转矩提升 + 母线补偿，避免开环直接满速导致抖动。
+             * MAIN_RELAY / FAN / TIM 使能都在该函数内完成。 */
+            VF_MotorStart_StartFreqQ8((uint16_t)VF_CMD_RUN_FREQ_Q8);
         }
     }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+ * 调试串口打印（不依赖 printf，整数手工格式化）
+ * 一行输出全部关键量，便于定位上电报警是哪一项
+ * ═══════════════════════════════════════════════════════════════ */
+static int dbg_puts(char *b, int p, const char *s)
+{
+    while (*s != '\0') b[p++] = *s++;
+    return p;
+}
+
+static int dbg_puti(char *b, int p, int32_t v)
+{
+    char     tmp[12];
+    int      n = 0;
+    uint32_t u;
+
+    if (v < 0) { b[p++] = '-'; u = (uint32_t)(-v); }
+    else       { u = (uint32_t)v; }
+
+    do { tmp[n++] = (char)('0' + (u % 10u)); u /= 10u; } while (u != 0u);
+    while (n > 0) b[p++] = tmp[--n];
+    return p;
+}
+
+/* 一位小数：传入已 ×10 的整数值 */
+static int dbg_putf1(char *b, int p, int32_t x10)
+{
+    int32_t ip = x10 / 10;
+    int32_t fp = (x10 >= 0) ? (x10 % 10) : ((-x10) % 10);
+
+    if (x10 < 0 && ip == 0) b[p++] = '-';   /* -0.x 时补负号 */
+    p = dbg_puti(b, p, ip);
+    b[p++] = '.';
+    b[p++] = (char)('0' + (char)fp);
+    return p;
+}
+
+static const char *Fault_Name(uint8_t code)
+{
+    switch (code)
+    {
+        case SIMPLE_FAULT_OVER_CURRENT:  return "OVC";   /* 过流 3声 */
+        case SIMPLE_FAULT_OVER_VOLTAGE:  return "OVV";   /* 过压 2声 */
+        case SIMPLE_FAULT_HARDWARE_VFO:  return "VFO";   /* 刹车 1声 */
+        case SIMPLE_FAULT_UNDER_VOLTAGE: return "UVV";   /* 欠压 4声 */
+        case SIMPLE_FAULT_OVER_TEMP:     return "OVT";   /* 过温 5声 */
+        default:                         return "OK";
+    }
+}
+
+static void Debug_PrintStatus(void)
+{
+    char    buf[128];
+    int     p = 0;
+    float   t = ADCSampPara.IPM_Temperature_C;
+    int32_t t_x10 = (int32_t)(t * 10.0f + (t >= 0.0f ? 0.5f : -0.5f));
+
+    p = dbg_puts(buf, p, "F=");
+    p = dbg_puti(buf, p, SimpleFault_Code);
+    buf[p++] = '(';
+    p = dbg_puts(buf, p, Fault_Name(SimpleFault_Code));
+    buf[p++] = ')';
+
+    p = dbg_puts(buf, p, " Vbus=");
+    p = dbg_puti(buf, p, ADCSampPara.BusVoltage_V);
+    p = dbg_puts(buf, p, "V Vadc=");
+    p = dbg_puti(buf, p, ADCSampPara.BusVoltage_ADC);
+
+    p = dbg_puts(buf, p, " Imax=");
+    p = dbg_puti(buf, p, ADCSampPara.MotorCurrent_mA);
+    p = dbg_puts(buf, p, " Iu=");
+    p = dbg_puti(buf, p, ADCSampPara.CurU_mA);
+    p = dbg_puts(buf, p, " Iw=");
+    p = dbg_puti(buf, p, ADCSampPara.CurW_mA);
+
+    p = dbg_puts(buf, p, " oU=");
+    p = dbg_puti(buf, p, ADCSampPara.OffsetPhaseU_Curr);
+    p = dbg_puts(buf, p, " oW=");
+    p = dbg_puti(buf, p, ADCSampPara.OffsetPhaseW_Curr);
+    p = dbg_puts(buf, p, " aU=");
+    p = dbg_puti(buf, p, ADCSampPara.CurU_ADC);
+    p = dbg_puts(buf, p, " aW=");
+    p = dbg_puti(buf, p, ADCSampPara.CurW_ADC);
+
+    p = dbg_puts(buf, p, " T=");
+    p = dbg_putf1(buf, p, t_x10);
+    buf[p++] = 'C';
+
+    p = dbg_puts(buf, p, " Fhz=");
+    p = dbg_puti(buf, p, (int32_t)(VF_MotorStart_GetFreqQ8() >> 8));   /* 当前输出频率(整数Hz) */
+
+    p = dbg_puts(buf, p, " VFO=");
+    p = dbg_puti(buf, p, GPIO_Input_Pin_Data_Get(GPIOB, GPIO_PIN_12));
+    p = dbg_puts(buf, p, " RUN=");
+    p = dbg_puti(buf, p, g_spwm_run);
+
+    buf[p++] = '\r';
+    buf[p++] = '\n';
+
+    USART2_SendBuf((uint8_t *)buf, (uint16_t)p);
+    USART3_SendBuf((uint8_t *)buf, (uint16_t)p);
 }
 
 int main(void)
@@ -125,28 +198,38 @@ int main(void)
     SysTick->VAL  = 0u;
     SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
 
-
     while (1)
     {
-        if (g_systick_500us - last_toggle_tick >= 2000)
-        {
-            last_toggle_tick = g_systick_500us;
-            GPIO_Pin_Toggle(GPIOC, GPIO_PIN_15);
-        }
-        
+
         /* 采样 + 故障检测 */
         ADC_CurrentSample_Update();
+        VF_MotorStart_Task500us(g_systick_500us);   /* 母线电压滑动平均，供 V/F 补偿 */
         Fault_Process(g_systick_500us);
 
+        /* 每秒通过 USART2+USART3 发送完整调试信息 */
+        {
+            static uint32_t temp_tick = 0u;
+            if (g_systick_500us - temp_tick >= 2000u)
+            {
+                temp_tick = g_systick_500us;
+                Debug_PrintStatus();
+            }
+        }
+
+        if (g_systick_500us - last_toggle_tick >= 10000)
+        {
+            last_toggle_tick = g_systick_500us;
+            if(g_spwm_run == 1)
+            {
+               test_up_dowm();
+            }
+        }
 
         if (SimpleFault_Code != SIMPLE_FAULT_NONE && g_spwm_run != 0u)
         {
-            /* 故障发生 → 立即停 SPWM */
-            TIM_PWM_Output_Disable(TIM1);
-            TIM_Off(TIM1);
-            FAN_OFF();
+            /* 故障发生 → 立即停机（Fault_Process 已停 PWM，这里同步用户运行标志）*/
+            VF_MotorStart_Stop();
             g_spwm_run = 0u;
-            g_spwm_phase = 0u;
         }
 
         /* USART2 命令 */
@@ -179,8 +262,7 @@ void TIM1_UP_IRQHandler(void)
     if (TIM_Interrupt_Status_Get(TIM1, TIM_INT_UPDATE) != RESET)
     {
         TIM_Interrupt_Status_Clear(TIM1, TIM_INT_UPDATE);
-        if (g_spwm_run != 0u)
-            spwm_update();
+        VF_MotorStart_OnPwmUpdateISR();   /* V/F 开环：相位/斜坡/软启动均在此推进 */
     }
 }
 

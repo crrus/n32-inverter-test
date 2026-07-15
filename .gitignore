@@ -4,6 +4,8 @@ Listings/
 *.uvguix.*
 *.uvoptx
 *.scvd
+JLinkLog.txt
+JLinkSettings.ini
 
 # IDE
 .vscode/

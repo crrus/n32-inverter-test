@@ -15,7 +15,7 @@ extern volatile uint8_t g_spwm_run;  /* SPWM 运行状态，来自 main.c */
 /* ── 阈值配置 ── */
 #define FAULT_OVERCURRENT_mA     15000L    /* 过流：4A */
 #define FAULT_OVERVOLTAGE_mV     170000L   /* 过压：55V */
-#define FAULT_UNDERVOLTAGE_mV    50000L   /* 欠压：20V */
+#define FAULT_UNDERVOLTAGE_mV    150000L   /* 欠压：20V */
 #define FAULT_OVERTEMP_C         85.0f    /* 过温：85°C */
 
 /* ── 确认次数（500µs 为单位） ── */
@@ -23,8 +23,8 @@ extern volatile uint8_t g_spwm_run;  /* SPWM 运行状态，来自 main.c */
 #define FAULT_VOLTAGE_CONFIRM_CNT   720u   /* 360ms */
 #define FAULT_TEMP_CONFIRM_CNT      720u   /* 360ms */
 
-/* 上电抑制窗口：2s，等 IPM VFO 稳定 */
-#define FAULT_STARTUP_INHIBIT_TICKS  4000u
+/* 上电抑制窗口：5s，等 IPM VFO 稳定 */
+#define FAULT_STARTUP_INHIBIT_TICKS  10000u
 
 /* ── 蜂鸣器节拍 ── */
 #define BEEP_ON_TICKS       200u          /* 100ms */
@@ -209,9 +209,11 @@ void Fault_Shutdown(void)
 /* ── 清除故障 ── */
 void Fault_ClearByStopCommand(void)
 {
-    Fault_Shutdown();
+    /* 轻量停止：不动主继电器，仅断方向/风扇/清故障 */
     TIM_Flag_Clear(TIM1, TIM_FLAG_BREAK | TIM_FLAG_UPDATE);
     TIM_Interrupt_Status_Clear(TIM1, TIM_INT_BREAK | TIM_INT_UPDATE);
+    LIFT_OFF();
+    VF_MotorStart_ForceStopState();
     HardwareVFO_PinState = Read_VFO_Pin();
     SimpleFault_Code = SIMPLE_FAULT_NONE;
     FaultBeep_Count = 0u; FaultBeep_Index = 0u; FaultBeep_State = 0u;

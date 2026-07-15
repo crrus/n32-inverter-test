@@ -87,7 +87,10 @@
 #endif
 
 #ifndef SYSCLK_SRC
-#define SYSCLK_SRC SYSCLK_USE_HSE_PLL
+/* 本板无外部晶振(HSE)，改用内部 HSI(8MHz) 经 PLL 倍频到 128MHz。
+ * 原值 SYSCLK_USE_HSE_PLL 在缺晶振时会卡超时后回退到 8MHz HSI，
+ * 导致 PWM 载波/V-F 频率/斜坡全部慢约 16 倍，电机只抖不转。 */
+#define SYSCLK_SRC SYSCLK_USE_HSI_PLL
 #endif
 
 #if SYSCLK_SRC == SYSCLK_USE_HSI
